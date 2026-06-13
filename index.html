@@ -45,6 +45,33 @@
                     <span class="formula-label">fx</span>
                     <input type="text" id="formula-input" class="formula-input" placeholder="선택한 셀의 내용을 입력하세요..." disabled>
                 </div>
+                <!-- 행/열 편집 버튼 그룹 -->
+                <div class="btn-group">
+                    <button class="btn btn-tool" id="btn-add-row" title="행(세로 인덱스)을 추가합니다. 셀 선택 시 그 아래에, 미선택 시 맨 끝에 추가합니다.">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                        </svg>
+                        <span>행 추가</span>
+                    </button>
+                    <button class="btn btn-tool btn-danger-soft" id="btn-delete-row" title="행(세로 인덱스)을 삭제합니다. 셀 선택 시 선택된 행을, 미선택 시 맨 끝 행을 삭제합니다.">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                        </svg>
+                        <span>행 삭제</span>
+                    </button>
+                    <button class="btn btn-tool" id="btn-add-col" title="열(가로 알파벳)을 추가합니다. 셀 선택 시 그 오른쪽에, 미선택 시 맨 끝에 추가합니다.">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                        </svg>
+                        <span>열 추가</span>
+                    </button>
+                    <button class="btn btn-tool btn-danger-soft" id="btn-delete-col" title="열(가로 알파벳)을 삭제합니다. 셀 선택 시 선택된 열을, 미선택 시 맨 끝 열을 삭제합니다.">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                        </svg>
+                        <span>열 삭제</span>
+                    </button>
+                </div>
 
                 <!-- 데이터 배열 보기 버튼 -->
                 <button class="btn btn-secondary" id="btn-view-array" title="현재 메모리에 2차원 배열로 수집된 전체 셀 데이터를 눈으로 확인합니다.">
@@ -84,6 +111,13 @@
                 <span id="status-text">준비 완료</span>
             </div>
             <div class="status-right">
+                <span id="autosave-status" class="autosave-status" style="display: none; align-items: center;">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;">
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span id="autosave-time" style="color: #10b981; font-weight: 500;">자동 저장 완료</span>
+                </span>
+                <span class="status-divider" id="autosave-divider" style="display: none; margin: 0 8px; color: #cbd5e1;">|</span>
                 <span id="grid-dimensions">30 Rows × 26 Columns</span>
             </div>
         </footer>

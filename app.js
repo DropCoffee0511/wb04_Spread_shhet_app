@@ -11,9 +11,9 @@
  * ==========================================================================
  */
 
-// 1. 설정 변수 선언
-const ROWS = 30; // 행의 개수 (세로 1 ~ 30)
-const COLS = 26; // 열의 개수 (가로 A ~ Z, 총 26개)
+// 1. 설정 변수 선언 (동적 변경을 위해 let으로 변경)
+let ROWS = 30; // 행의 개수 (세로)
+let COLS = 26; // 열의 개수 (가로)
 
 // 2차원 배열 데이터 저장소 (엑셀 데이터를 담아두는 변수)
 // cellData[row][col] 형태로 접근합니다. (0-indexed)
@@ -40,26 +40,62 @@ const btnCopyArray = document.getElementById('btn-copy-array');
 
 /**
  * 3. 데이터 메모장(2차원 배열) 초기화 함수
- * 왜 필요한가: 엑셀 데이터를 빈 상태로 안전하게 시작하기 위해서입니다.
- * 무엇을 하는가: 30행 x 26열 크기의 빈 문자열("")로 채워진 2차원 배열을 생성합니다.
+ * 왜 필요한가: 이전 데이터를 복구하거나, 빈 스프레드시트를 안전하게 시작하기 위해서입니다.
+ * 무엇을 하는가: 로컬 스토리지에 저장된 데이터를 복구하고, 없을 경우 기본 30x26 빈 그리드를 생성합니다.
  */
 function initData() {
+    const savedData = localStorage.getItem('antigravity_sheet_data');
+    const savedRows = localStorage.getItem('antigravity_sheet_rows');
+    const savedCols = localStorage.getItem('antigravity_sheet_cols');
+
+    if (savedData && savedRows && savedCols) {
+        try {
+            cellData = JSON.parse(savedData);
+            ROWS = parseInt(savedRows, 10);
+            COLS = parseInt(savedCols, 10);
+            
+            // 로딩 완료 후 푸터에 마지막 자동저장 문구 복원
+            setTimeout(() => {
+                const autosaveStatus = document.getElementById('autosave-status');
+                const autosaveDivider = document.getElementById('autosave-divider');
+                const autosaveTime = document.getElementById('autosave-time');
+                if (autosaveStatus && autosaveDivider && autosaveTime) {
+                    autosaveTime.textContent = "자동 저장 활성화됨";
+                    autosaveStatus.style.display = 'flex';
+                    autosaveDivider.style.display = 'inline';
+                }
+            }, 100);
+            return;
+        } catch (e) {
+            console.error("로컬 스토리지 데이터 파싱 실패, 초기화 진행:", e);
+        }
+    }
+
+    // 저장된 데이터가 없는 경우 디폴트 30행, 26열로 초기화
+    ROWS = 30;
+    COLS = 26;
     cellData = [];
     for (let r = 0; r < ROWS; r++) {
         const row = [];
         for (let c = 0; c < COLS; c++) {
-            row.push(""); // 처음에는 모든 셀을 빈 칸으로 설정
+            row.push(""); // 모든 셀을 빈 칸으로 설정
         }
         cellData.push(row);
     }
 }
 
 /**
- * 4. 숫자를 알파벳 열 헤더 이름으로 바꾸는 도우미 함수 (예: 0 -> A, 1 -> B, 25 -> Z)
- * 왜 필요한가: 컴퓨터는 0, 1, 2로 열을 세지만, 엑셀은 A, B, C로 표시하기 때문입니다.
+ * 4. 숫자를 알파벳 열 헤더 이름으로 바꾸는 도우미 함수 (예: 0 -> A, 25 -> Z, 26 -> AA)
+ * 왜 필요한가: 컴퓨터는 0, 1, 2로 열을 세지만, 엑셀은 A, B, C 및 AA, AB 등으로 확장 표시하기 때문입니다.
  */
 function getColName(colIndex) {
-    return String.fromCharCode(65 + colIndex); // ASCII 코드 65는 대문자 'A'입니다.
+    let name = "";
+    let temp = colIndex;
+    while (temp >= 0) {
+        name = String.fromCharCode((temp % 26) + 65) + name;
+        temp = Math.floor(temp / 26) - 1;
+    }
+    return name;
 }
 
 /**
@@ -143,6 +179,12 @@ function renderGrid() {
     // 화면의 컨테이너에 생성한 테이블을 집어넣습니다.
     sheetContainer.innerHTML = '';
     sheetContainer.appendChild(table);
+
+    // 푸터의 그리드 차원 텍스트 업데이트
+    const gridDimensions = document.getElementById('grid-dimensions');
+    if (gridDimensions) {
+        gridDimensions.textContent = `${ROWS} Rows × ${COLS} Columns`;
+    }
 }
 
 /**
@@ -233,6 +275,7 @@ function saveCellValue(tdElement, row, col) {
             formulaInput.value = newValue;
         }
         updateStatus(`값 변경됨 -> ${getColName(col)}${row + 1}: "${newValue}"`);
+        saveToLocalStorage(); // 변경 즉시 로컬 스토리지에 자동 저장
     }
 }
 
@@ -253,6 +296,7 @@ formulaInput.addEventListener('input', (e) => {
     if (targetCell) {
         targetCell.textContent = newValue;
     }
+    saveToLocalStorage(); // 수식 바 타이핑 시 즉시 로컬 스토리지 자동 저장
 });
 
 /**
@@ -344,6 +388,7 @@ document.addEventListener('keydown', (e) => {
             cellData[selectedRow][selectedCol] = '';
             formulaInput.value = '';
             updateStatus(`셀 값 삭제됨 -> ${getColName(selectedCol)}${selectedRow + 1}`);
+            saveToLocalStorage(); // 셀 내용 삭제 시 즉시 로컬 스토리지 자동 저장
             e.preventDefault();
         }
         return;
@@ -475,3 +520,175 @@ btnCopyArray.addEventListener('click', () => {
 initData();
 renderGrid();
 updateStatus("스프레드시트가 준비되었습니다.");
+
+/**
+ * 16. 로컬 스토리지 데이터 자동 저장 시스템
+ * 왜 필요한가: 브라우저가 예기치 않게 새로고침되더라도 사용자의 노고가 담긴 시트 데이터를 유실하지 않기 위함입니다.
+ * 무엇을 하나요: cellData 배열과 현재 행/열 크기를 로컬 스토리지에 저장하고, 하단 푸터에 저장 완료 상태와 저장 시각을 표시합니다.
+ */
+function saveToLocalStorage() {
+    try {
+        localStorage.setItem('antigravity_sheet_data', JSON.stringify(cellData));
+        localStorage.setItem('antigravity_sheet_rows', ROWS.toString());
+        localStorage.setItem('antigravity_sheet_cols', COLS.toString());
+        
+        const autosaveStatus = document.getElementById('autosave-status');
+        const autosaveDivider = document.getElementById('autosave-divider');
+        const autosaveTime = document.getElementById('autosave-time');
+        
+        if (autosaveStatus && autosaveDivider && autosaveTime) {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            
+            autosaveTime.textContent = `자동 저장 완료 (${hours}:${minutes}:${seconds})`;
+            autosaveStatus.style.display = 'flex';
+            autosaveDivider.style.display = 'inline';
+        }
+    } catch (error) {
+        console.error("로컬 스토리지 자동 저장 실패:", error);
+    }
+}
+
+/**
+ * 17. 행 및 열 동적 추가/삭제 기능 구현
+ * 왜 필요한가: 사용자가 표의 크기를 유동적으로 확장하거나 필요 없는 영역을 지워 데이터를 정돈할 수 있게 하기 위함입니다.
+ * 무엇을 하나요: 선택된 셀의 위치(없을 경우 맨 끝)를 기준으로 2차원 배열 요소를 splice 처리하고 화면을 갱신합니다.
+ */
+const btnAddRow = document.getElementById('btn-add-row');
+const btnDeleteRow = document.getElementById('btn-delete-row');
+const btnAddCol = document.getElementById('btn-add-col');
+const btnDeleteCol = document.getElementById('btn-delete-col');
+
+// (A) 행 추가
+function insertRow() {
+    let insertIndex = ROWS; // 선택이 없으면 맨 마지막에 추가
+    if (selectedRow !== -1) {
+        insertIndex = selectedRow + 1; // 선택된 셀 바로 아래에 추가
+    }
+    
+    const newRow = new Array(COLS).fill("");
+    cellData.splice(insertIndex, 0, newRow);
+    ROWS++;
+    
+    renderGrid();
+    
+    // 행 삽입 후 삽입된 행 위치로 포커스 이동하여 계속 작업하도록 편의 제공
+    if (selectedRow !== -1) {
+        focusCell(insertIndex, selectedCol);
+    }
+    
+    saveToLocalStorage();
+    updateStatus(`새로운 행이 추가되었습니다. (위치: ${insertIndex + 1}행)`);
+}
+
+// (B) 행 삭제
+function deleteRow() {
+    if (ROWS <= 1) {
+        alert("더 이상 삭제할 수 없습니다. 최소 1개 이상의 행이 필요합니다.");
+        return;
+    }
+
+    let targetIndex = ROWS - 1; // 기본적으로 맨 마지막 행 삭제
+    if (selectedRow !== -1) {
+        targetIndex = selectedRow;
+    }
+    
+    // 해당 행에 데이터가 존재하는지 안전 검사 수행
+    const hasData = cellData[targetIndex].some(cell => cell !== "");
+    if (hasData) {
+        const confirmDelete = confirm(`${targetIndex + 1}행에 기존 작성 데이터가 존재합니다. 정말로 이 행을 완전히 삭제하시겠습니까?`);
+        if (!confirmDelete) return;
+    }
+    
+    cellData.splice(targetIndex, 1);
+    ROWS--;
+    
+    // 삭제 후 포커싱 초기화
+    clearHighlights();
+    selectedRow = -1;
+    selectedCol = -1;
+    formulaInput.disabled = true;
+    formulaInput.value = "";
+    currentCellAddress.textContent = "--";
+    
+    renderGrid();
+    saveToLocalStorage();
+    updateStatus(`행이 성공적으로 삭제되었습니다. (위치: ${targetIndex + 1}행)`);
+}
+
+// (C) 열 추가
+function insertCol() {
+    let insertIndex = COLS; // 선택이 없으면 맨 오른쪽에 추가
+    if (selectedCol !== -1) {
+        insertIndex = selectedCol + 1; // 선택된 셀 바로 오른쪽에 추가
+    }
+    
+    // 각 행 데이터 리스트 순회하며 지정된 열 인덱스 위치에 빈칸 삽입
+    for (let r = 0; r < ROWS; r++) {
+        cellData[r].splice(insertIndex, 0, "");
+    }
+    COLS++;
+    
+    renderGrid();
+    
+    // 열 삽입 후 포커스 이동하여 자연스러운 흐름 유지
+    if (selectedCol !== -1) {
+        focusCell(selectedRow, insertIndex);
+    }
+    
+    saveToLocalStorage();
+    updateStatus(`새로운 열이 추가되었습니다. (위치: ${getColName(insertIndex)}열)`);
+}
+
+// (D) 열 삭제
+function deleteCol() {
+    if (COLS <= 1) {
+        alert("더 이상 삭제할 수 없습니다. 최소 1개 이상의 열이 필요합니다.");
+        return;
+    }
+
+    let targetIndex = COLS - 1; // 기본적으로 맨 마지막 열 삭제
+    if (selectedCol !== -1) {
+        targetIndex = selectedCol;
+    }
+    
+    // 해당 열에 데이터가 존재하는지 안전 검사 수행
+    let hasData = false;
+    for (let r = 0; r < ROWS; r++) {
+        if (cellData[r][targetIndex] !== "") {
+            hasData = true;
+            break;
+        }
+    }
+    
+    if (hasData) {
+        const confirmDelete = confirm(`${getColName(targetIndex)}열에 기존 작성 데이터가 존재합니다. 정말로 이 열을 완전히 삭제하시겠습니까?`);
+        if (!confirmDelete) return;
+    }
+    
+    // 각 행에서 지정된 인덱스의 열 데이터 제거
+    for (let r = 0; r < ROWS; r++) {
+        cellData[r].splice(targetIndex, 1);
+    }
+    COLS--;
+    
+    // 삭제 후 포커싱 초기화
+    clearHighlights();
+    selectedRow = -1;
+    selectedCol = -1;
+    formulaInput.disabled = true;
+    formulaInput.value = "";
+    currentCellAddress.textContent = "--";
+    
+    renderGrid();
+    saveToLocalStorage();
+    updateStatus(`열이 성공적으로 삭제되었습니다. (위치: ${getColName(targetIndex)}열)`);
+}
+
+// 이벤트 바인딩
+btnAddRow.addEventListener('click', insertRow);
+btnDeleteRow.addEventListener('click', deleteRow);
+btnAddCol.addEventListener('click', insertCol);
+btnDeleteCol.addEventListener('click', deleteCol);
