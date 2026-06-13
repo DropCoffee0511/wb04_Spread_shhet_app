@@ -1,0 +1,340 @@
+/**
+ * ==========================================================================
+ * Premium Spread Sheet Application Logic (app.js)
+ * 
+ * [동작 원리]
+ * 1. 2차원 배열(30행 x 26열)을 만들어 실제 데이터를 저장하는 "메모장"으로 사용합니다.
+ * 2. 화면(DOM)에 테이블 격자를 그려서 사용자가 눈으로 보고 편집할 수 있도록 합니다.
+ * 3. 셀을 클릭하면, 해당 셀의 좌표(예: B3)를 계산하여 헤더를 빛나게 하고 상단 수식창을 활성화합니다.
+ * 4. 사용자가 값을 입력하면 메모장(2차원 배열)과 화면의 글자가 동기화됩니다.
+ * 5. 'Excel 내보내기'를 누르면 메모장의 2차원 배열 데이터를 SheetJS 라이브러리를 통해 진짜 엑셀 파일로 변환하여 다운로드합니다.
+ * ==========================================================================
+ */
+
+// 1. 설정 변수 선언
+const ROWS = 30; // 행의 개수 (세로 1 ~ 30)
+const COLS = 26; // 열의 개수 (가로 A ~ Z, 총 26개)
+
+// 2차원 배열 데이터 저장소 (엑셀 데이터를 담아두는 변수)
+// cellData[row][col] 형태로 접근합니다. (0-indexed)
+let cellData = [];
+
+// 현재 사용자가 클릭하여 선택(포커싱)한 셀의 위치를 기억하는 변수
+let selectedRow = -1;
+let selectedCol = -1;
+
+// 2. DOM 엘리먼트 가져오기 (HTML 태그들을 JavaScript 변수로 연결)
+const sheetContainer = document.getElementById('sheet-container');
+const currentCellAddress = document.getElementById('current-cell-address');
+const formulaInput = document.getElementById('formula-input');
+const btnExport = document.getElementById('btn-export');
+const statusText = document.getElementById('status-text');
+
+/**
+ * 3. 데이터 메모장(2차원 배열) 초기화 함수
+ * 왜 필요한가: 엑셀 데이터를 빈 상태로 안전하게 시작하기 위해서입니다.
+ * 무엇을 하는가: 30행 x 26열 크기의 빈 문자열("")로 채워진 2차원 배열을 생성합니다.
+ */
+function initData() {
+    cellData = [];
+    for (let r = 0; r < ROWS; r++) {
+        const row = [];
+        for (let c = 0; c < COLS; c++) {
+            row.push(""); // 처음에는 모든 셀을 빈 칸으로 설정
+        }
+        cellData.push(row);
+    }
+}
+
+/**
+ * 4. 숫자를 알파벳 열 헤더 이름으로 바꾸는 도우미 함수 (예: 0 -> A, 1 -> B, 25 -> Z)
+ * 왜 필요한가: 컴퓨터는 0, 1, 2로 열을 세지만, 엑셀은 A, B, C로 표시하기 때문입니다.
+ */
+function getColName(colIndex) {
+    return String.fromCharCode(65 + colIndex); // ASCII 코드 65는 대문자 'A'입니다.
+}
+
+/**
+ * 5. 테이블(그리드)을 화면에 렌더링하는 함수
+ * 왜 필요한가: 사용자에게 깔끔한 스프레드시트 테이블을 보여주고, 상호작용하게 만들기 위함입니다.
+ * 무엇을 하는가: HTML <table> 태그를 동적으로 생성하여 화면에 추가하고, 각 셀에 이벤트 리스너를 답니다.
+ */
+function renderGrid() {
+    // 뼈대가 될 테이블 엘리먼트 생성
+    const table = document.createElement('table');
+    table.className = 'excel-table';
+
+    // (A) 테이블의 첫 번째 행 (열 머리글: Corner, A, B, C ... Z)
+    const headerRow = document.createElement('tr');
+    
+    // 왼쪽 위 구석탱이 빈 셀 (Corner)
+    const cornerHeader = document.createElement('th');
+    cornerHeader.className = 'corner-header';
+    headerRow.appendChild(cornerHeader);
+
+    // A부터 Z까지 열 헤더(th) 추가
+    for (let c = 0; c < COLS; c++) {
+        const th = document.createElement('th');
+        th.className = 'col-header';
+        th.id = `col-header-${c}`; // 나중에 하이라이트 할 때 사용하기 위해 ID 부여
+        th.textContent = getColName(c);
+        headerRow.appendChild(th);
+    }
+    table.appendChild(headerRow);
+
+    // (B) 실제 데이터 행들 (1 ~ 30행)
+    for (let r = 0; r < ROWS; r++) {
+        const tr = document.createElement('tr');
+
+        // 왼쪽 행 헤더 (숫자 1, 2, 3...)
+        const rowHeader = document.createElement('th');
+        rowHeader.className = 'row-header';
+        rowHeader.id = `row-header-${r}`; // 하이라이트용 ID 부여
+        rowHeader.textContent = r + 1;
+        tr.appendChild(rowHeader);
+
+        // 각 행의 데이터 셀(td) 생성
+        for (let c = 0; c < COLS; c++) {
+            const td = document.createElement('td');
+            td.className = 'data-cell';
+            // 이 셀이 몇 번째 행과 열인지 기억할 수 있도록 데이터 속성 지정
+            td.setAttribute('data-row', r);
+            td.setAttribute('data-col', c);
+            
+            // 데이터 배열에 저장되어 있는 값을 셀에 보여줌
+            td.textContent = cellData[r][c];
+
+            // 셀 클릭 이벤트: 셀을 선택 상태로 전환
+            td.addEventListener('click', (e) => {
+                focusCell(r, c);
+            });
+
+            // 셀 더블클릭 이벤트: 편집 모드로 즉시 진입
+            td.addEventListener('dblclick', (e) => {
+                enterEditMode(td, r, c);
+            });
+
+            // 키보드 입력 지원 (엔터키를 눌렀을 때 편집 완료 처리)
+            td.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); // 엔터키로 인해 개행되는 것 방지
+                    td.blur(); // 포커스를 해제하여 편집 완료(save) 유도
+                }
+            });
+
+            // 셀에서 포커스가 나갔을 때 (입력 완료 후 다른 곳을 클릭했을 때)
+            td.addEventListener('blur', (e) => {
+                saveCellValue(td, r, c);
+            });
+
+            tr.appendChild(td);
+        }
+        table.appendChild(tr);
+    }
+
+    // 화면의 컨테이너에 생성한 테이블을 집어넣습니다.
+    sheetContainer.innerHTML = '';
+    sheetContainer.appendChild(table);
+}
+
+/**
+ * 6. 특정 셀을 선택(포커스) 상태로 만드는 함수
+ * 왜 필요한가: 사용자가 어느 셀을 선택했는지 보여주고, 수식창에 동기화하기 위함입니다.
+ * 기능: 선택된 셀에 테두리를 그리고, 해당 행/열 머리글을 밝히고, 상단 툴바에 주소(예: C4)를 표시합니다.
+ */
+function focusCell(row, col) {
+    // 1. 기존에 선택되어 있던 셀과 헤더의 하이라이트를 모두 지웁니다.
+    clearHighlights();
+
+    // 2. 현재 선택한 셀을 기록합니다.
+    selectedRow = row;
+    selectedCol = col;
+
+    // 3. 화면에서 해당 셀 엘리먼트를 찾아서 테두리 강조 클래스를 넣습니다.
+    const targetCell = getCellElement(row, col);
+    if (targetCell) {
+        targetCell.classList.add('focused-cell');
+    }
+
+    // 4. 행 헤더와 열 헤더를 찾아 노란색/파란색으로 빛나게 합니다.
+    const colHeader = document.getElementById(`col-header-${col}`);
+    const rowHeader = document.getElementById(`row-header-${row}`);
+    if (colHeader) colHeader.classList.add('header-highlight');
+    if (rowHeader) rowHeader.classList.add('header-highlight');
+
+    // 5. 상단 주소창에 "B4" 같이 엑셀 주소 형식으로 변환하여 표시합니다.
+    currentCellAddress.textContent = `${getColName(col)}${row + 1}`;
+
+    // 6. 상단 수식 입력창을 활성화하고 현재 셀 값을 보여줍니다.
+    formulaInput.disabled = false;
+    formulaInput.value = cellData[row][col];
+    
+    updateStatus(`셀 선택 완료: ${getColName(col)}${row + 1}`);
+}
+
+/**
+ * 7. 셀 더블클릭 시 편집 모드로 들어가는 함수
+ * 왜 필요한가: 사용자가 해당 셀에 글씨를 키보드로 칠 수 있게 만들기 위함입니다.
+ * 기능: td 태그를 contenteditable(편집 가능 상태)로 만들어 키보드 타이핑이 들어가게 합니다.
+ */
+function enterEditMode(tdElement, row, col) {
+    tdElement.classList.add('editing-cell');
+    tdElement.contentEditable = 'true';
+    tdElement.focus();
+    
+    // 커서를 텍스트 맨 뒤로 이동시키는 기술적 처리
+    const range = document.createRange();
+    const sel = window.getSelection();
+    range.selectNodeContents(tdElement);
+    range.collapse(false); // 끝부분으로 축소
+    sel.removeAllRanges();
+    sel.addRange(range);
+}
+
+/**
+ * 8. 셀 편집이 끝났을 때 값을 데이터 배열에 저장하는 함수
+ * 왜 필요한가: 사용자가 셀에 쓴 텍스트를 컴퓨터 메모리(2차원 배열)에 안전하게 담아두기 위함입니다.
+ * 기능: td 안의 글씨를 가져와 cellData 배열에 저장하고 편집 모드를 끝냅니다.
+ */
+function saveCellValue(tdElement, row, col) {
+    tdElement.classList.remove('editing-cell');
+    tdElement.contentEditable = 'false';
+
+    const newValue = tdElement.textContent.trim();
+    
+    // 값이 변경되었을 때만 데이터 배열 업데이트
+    if (cellData[row][col] !== newValue) {
+        cellData[row][col] = newValue;
+        
+        // 만약 수식입력창에 있는 상태에서 셀의 값이 바뀌었다면 수식창도 업데이트
+        if (selectedRow === row && selectedCol === col) {
+            formulaInput.value = newValue;
+        }
+        updateStatus(`값 변경됨 -> ${getColName(col)}${row + 1}: "${newValue}"`);
+    }
+}
+
+/**
+ * 9. 상단 수식창에서 글자를 수정할 때 실시간으로 현재 셀에 반영하는 함수
+ * 왜 필요한가: 엑셀처럼 화면 위의 긴 입력창에서도 편하게 데이터를 수정할 수 있어야 하기 때문입니다.
+ */
+formulaInput.addEventListener('input', (e) => {
+    if (selectedRow === -1 || selectedCol === -1) return;
+
+    const newValue = e.target.value;
+    
+    // 1. 메모장의 데이터 변경
+    cellData[selectedRow][selectedCol] = newValue;
+
+    // 2. 화면에 있는 셀 엘리먼트의 글씨 변경
+    const targetCell = getCellElement(selectedRow, selectedCol);
+    if (targetCell) {
+        targetCell.textContent = newValue;
+    }
+});
+
+/**
+ * 10. 기존 하이라이트 청소 함수
+ * 왜 필요한가: 다른 셀을 클릭했을 때 이전 셀의 선택 테두리와 헤더 불빛을 꺼주기 위함입니다.
+ */
+function clearHighlights() {
+    // 이전 포커싱 셀 테두리 지우기
+    const prevFocused = document.querySelector('.focused-cell');
+    if (prevFocused) {
+        prevFocused.classList.remove('focused-cell');
+    }
+
+    // 이전 헤더 불빛 끄기
+    const activeHeaders = document.querySelectorAll('.header-highlight');
+    activeHeaders.forEach(header => {
+        header.classList.remove('header-highlight');
+    });
+}
+
+/**
+ * 11. 행/열 번호로 실제 HTML td 엘리먼트를 찾아주는 도우미 함수
+ */
+function getCellElement(row, col) {
+    return document.querySelector(`td.data-cell[data-row="${row}"][data-col="${col}"]`);
+}
+
+/**
+ * 12. 하단 상태 표시줄 메시지 업데이트 함수
+ */
+function updateStatus(message) {
+    statusText.textContent = message;
+}
+
+/**
+ * 13. 키보드 방향키로 셀 간 이동하기 기능 (보너스 기능 - 사용자 경험 극대화)
+ */
+document.addEventListener('keydown', (e) => {
+    // 만약 현재 텍스트를 편집 중인 상태(editing-cell)라면 방향키 이동을 막아 텍스트 커서 이동이 가능하게 함
+    const editing = document.querySelector('.editing-cell');
+    if (editing) return;
+
+    if (selectedRow === -1 || selectedCol === -1) return;
+
+    let targetRow = selectedRow;
+    let targetCol = selectedCol;
+
+    switch (e.key) {
+        case 'ArrowUp':
+            if (selectedRow > 0) targetRow--;
+            e.preventDefault(); // 웹 페이지 스크롤 방지
+            break;
+        case 'ArrowDown':
+            if (selectedRow < ROWS - 1) targetRow++;
+            e.preventDefault();
+            break;
+        case 'ArrowLeft':
+            if (selectedCol > 0) targetCol--;
+            e.preventDefault();
+            break;
+        case 'ArrowRight':
+            if (selectedCol < COLS - 1) targetCol++;
+            e.preventDefault();
+            break;
+        default:
+            return; // 다른 키는 무시
+    }
+
+    focusCell(targetRow, targetCol);
+});
+
+/**
+ * 14. Excel 파일 내보내기 (Export) 기능
+ * 왜 필요한가: 사용자가 표에 작성한 데이터를 컴퓨터에 엑셀 파일(.xlsx)로 저장하기 위함입니다.
+ * 작동 기능: SheetJS 라이브러리를 사용해 2차원 데이터 배열을 시트 구조로 변환한 뒤 브라우저 다운로드를 실행합니다.
+ */
+btnExport.addEventListener('click', () => {
+    try {
+        updateStatus("Excel 파일 생성 중...");
+
+        // 1. 새 엑셀 통합 문서(Workbook) 생성
+        const wb = XLSX.utils.book_new();
+
+        // 2. 2차원 배열 데이터를 SheetJS용 시트(Worksheet) 객체로 변환
+        // cellData에 들어있는 30x26 배열이 A1 ~ Z30 주소에 매핑됩니다.
+        const ws = XLSX.utils.aoa_to_sheet(cellData);
+
+        // 3. 통합 문서에 시트 추가
+        XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+
+        // 4. 컴퓨터에 엑셀 파일로 쓰기 (브라우저 다운로드 팝업 실행)
+        const filename = `Antigravity_Sheet_${new Date().toISOString().slice(0,10)}.xlsx`;
+        XLSX.writeFile(wb, filename);
+
+        updateStatus("Excel 파일 내보내기 성공!");
+        alert("엑셀 파일이 성공적으로 생성되어 다운로드 폴더에 저장되었습니다!");
+    } catch (error) {
+        console.error("Excel 내보내기 오류:", error);
+        updateStatus("Excel 내보내기 실패!");
+        alert("엑셀 파일 생성 중 오류가 발생했습니다. 개발자 콘솔을 확인하세요.");
+    }
+});
+
+// 15. 앱 구동 시작
+initData();
+renderGrid();
+updateStatus("스프레드시트가 준비되었습니다.");

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Modern Spread Sheet</title>
+    <!-- 구글 폰트 (Outfit & Inter) 로드 - 현대적이고 세련된 글꼴 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- 스타일시트 연결 -->
+    <link rel="stylesheet" href="style.css">
+    <!-- SheetJS (Excel 변환용 라이브러리) CDN 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 1. 상단 툴바 영역 (주소창, 입력창, 다운로드 버튼) -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="3" y="3" width="18" height="18" rx="4" fill="url(#logo-grad)" />
+                        <path d="M7 7H17M7 12H17M7 17H13" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+                        <defs>
+                            <linearGradient id="logo-grad" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#3b82f6" />
+                                <stop offset="1" stop-color="#8b5cf6" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <h1>Antigravity Sheets</h1>
+            </div>
+
+            <!-- 컨트롤 영역 (현재 셀 주소, 수식 입력창, 내보내기 버튼) -->
+            <div class="controls-container">
+                <!-- 선택된 셀 주소 표시기 (예: A1) -->
+                <div class="cell-address-bar" id="current-cell-address" title="현재 선택된 셀의 주소">
+                    --
+                </div>
+                
+                <!-- 셀 값 직접 입력 및 수정용 입력창 (수식 입력줄 형태) -->
+                <div class="formula-bar-container">
+                    <span class="formula-label">fx</span>
+                    <input type="text" id="formula-input" class="formula-input" placeholder="선택한 셀의 내용을 입력하세요..." disabled>
+                </div>
+
+                <!-- 엑셀 추출 버튼 -->
+                <button class="btn btn-export" id="btn-export" title="현재 작성한 표를 엑셀 파일로 컴퓨터에 다운로드합니다.">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Excel 내보내기</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. 스프레드시트 본문 (그리드 테이블) -->
+        <main class="sheet-viewport">
+            <div class="sheet-container" id="sheet-container">
+                <!-- JavaScript를 통해 동적으로 표(table)가 생성되어 들어갑니다. -->
+            </div>
+        </main>
+        
+        <!-- 3. 하단 상태 표시줄 -->
+        <footer class="app-footer">
+            <div class="status-left">
+                <span class="status-dot"></span>
+                <span id="status-text">준비 완료</span>
+            </div>
+            <div class="status-right">
+                <span id="grid-dimensions">30 Rows × 26 Columns</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 스크립트 연결 -->
+    <script src="app.js"></script>
+</body>
+</html>
