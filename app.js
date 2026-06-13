@@ -30,6 +30,14 @@ const formulaInput = document.getElementById('formula-input');
 const btnExport = document.getElementById('btn-export');
 const statusText = document.getElementById('status-text');
 
+// 신규 추가: 2차원 배열 보기 모달 엘리먼트
+const btnViewArray = document.getElementById('btn-view-array');
+const modalBackdrop = document.getElementById('modal-backdrop');
+const arrayPreviewText = document.getElementById('array-preview-text');
+const btnCloseModal = document.getElementById('btn-close-modal');
+const btnCloseModalBottom = document.getElementById('btn-close-modal-bottom');
+const btnCopyArray = document.getElementById('btn-copy-array');
+
 /**
  * 3. 데이터 메모장(2차원 배열) 초기화 함수
  * 왜 필요한가: 엑셀 데이터를 빈 상태로 안전하게 시작하기 위해서입니다.
@@ -406,6 +414,61 @@ btnExport.addEventListener('click', () => {
         updateStatus("Excel 내보내기 실패!");
         alert("엑셀 파일 생성 중 오류가 발생했습니다. 개발자 콘솔을 확인하세요.");
     }
+});
+
+/**
+ * 14.5. 2차원 배열 수집 데이터 보기 모달 기능 구현
+ * 왜 필요한가: 사용자가 셀들에 입력한 데이터가 실제로 2차원 배열에 완벽하게 수집되고 있는지 증명하고 시각적으로 확인하기 위해서입니다.
+ * 무엇을 하나요: 수집된 2차원 배열 데이터를 행마다 줄바꿈을 적용한 JSON 텍스트 형식으로 보기좋게 출력하고 복사할 수 있게 돕습니다.
+ */
+// 모달 열기 버튼 이벤트
+btnViewArray.addEventListener('click', () => {
+    // 2차원 배열을 1행당 1줄씩 보기 좋게 예쁘게 가공합니다.
+    const formatted = "[\n" + cellData.map(row => "  " + JSON.stringify(row)).join(",\n") + "\n]";
+    arrayPreviewText.textContent = formatted;
+    
+    // 모달 활성화 (CSS의 active 클래스를 붙임)
+    modalBackdrop.classList.add('active');
+    updateStatus("실시간 2차원 수집 배열 데이터 조회 중");
+});
+
+// 모달 닫기 함수
+function closeModal() {
+    modalBackdrop.classList.remove('active');
+    updateStatus("스프레드시트가 준비되었습니다.");
+}
+
+// 닫기 버튼들 클릭 시 모달 닫기
+btnCloseModal.addEventListener('click', closeModal);
+btnCloseModalBottom.addEventListener('click', closeModal);
+
+// 모달 바깥의 어두운 배경을 눌러도 닫히도록 설정
+modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) {
+        closeModal();
+    }
+});
+
+// 클립보드 복사 버튼 이벤트
+btnCopyArray.addEventListener('click', () => {
+    const textToCopy = arrayPreviewText.textContent;
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        const originalText = btnCopyArray.textContent;
+        btnCopyArray.textContent = "복사 성공! ✓";
+        btnCopyArray.style.backgroundColor = "#10b981";
+        btnCopyArray.style.color = "#fff";
+        btnCopyArray.style.borderColor = "#10b981";
+        
+        setTimeout(() => {
+            btnCopyArray.textContent = originalText;
+            btnCopyArray.style.backgroundColor = "";
+            btnCopyArray.style.color = "";
+            btnCopyArray.style.borderColor = "";
+        }, 1500);
+    }).catch(err => {
+        console.error("복사 실패:", err);
+        alert("복사에 실패했습니다. 직접 복사해 주세요.");
+    });
 });
 
 // 15. 앱 구동 시작
