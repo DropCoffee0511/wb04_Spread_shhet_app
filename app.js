@@ -162,6 +162,20 @@ function focusCell(row, col) {
     if (colHeader) colHeader.classList.add('header-highlight');
     if (rowHeader) rowHeader.classList.add('header-highlight');
 
+    // [신규 추가] 선택된 셀이 속한 행(세로줄)과 열(가로줄) 전체의 셀에 은은한 배경색 하이라이트 부여
+    for (let c = 0; c < COLS; c++) {
+        if (c !== col) { // 현재 선택된 셀 자체는 제외 (이미 focused-cell 스타일이 들어감)
+            const cell = getCellElement(row, c);
+            if (cell) cell.classList.add('row-col-highlight');
+        }
+    }
+    for (let r = 0; r < ROWS; r++) {
+        if (r !== row) { // 현재 선택된 셀 자체는 제외
+            const cell = getCellElement(r, col);
+            if (cell) cell.classList.add('row-col-highlight');
+        }
+    }
+
     // 5. 상단 주소창에 "B4" 같이 엑셀 주소 형식으로 변환하여 표시합니다.
     currentCellAddress.textContent = `${getColName(col)}${row + 1}`;
 
@@ -249,6 +263,12 @@ function clearHighlights() {
     activeHeaders.forEach(header => {
         header.classList.remove('header-highlight');
     });
+
+    // [신규 추가] 이전 행/열 전체 셀 하이라이트 지우기
+    const activeCells = document.querySelectorAll('.row-col-highlight');
+    activeCells.forEach(cell => {
+        cell.classList.remove('row-col-highlight');
+    });
 }
 
 /**
@@ -269,37 +289,91 @@ function updateStatus(message) {
  * 13. 키보드 방향키로 셀 간 이동하기 기능 (보너스 기능 - 사용자 경험 극대화)
  */
 document.addEventListener('keydown', (e) => {
-    // 만약 현재 텍스트를 편집 중인 상태(editing-cell)라면 방향키 이동을 막아 텍스트 커서 이동이 가능하게 함
+    // 만약 현재 텍스트를 편집 중인 상태(editing-cell)라면 키 입력을 방해하지 않고 브라우저의 기본 편집 동작에 맡깁니다.
     const editing = document.querySelector('.editing-cell');
     if (editing) return;
 
     if (selectedRow === -1 || selectedCol === -1) return;
 
-    let targetRow = selectedRow;
-    let targetCol = selectedCol;
-
-    switch (e.key) {
-        case 'ArrowUp':
-            if (selectedRow > 0) targetRow--;
-            e.preventDefault(); // 웹 페이지 스크롤 방지
-            break;
-        case 'ArrowDown':
-            if (selectedRow < ROWS - 1) targetRow++;
-            e.preventDefault();
-            break;
-        case 'ArrowLeft':
-            if (selectedCol > 0) targetCol--;
-            e.preventDefault();
-            break;
-        case 'ArrowRight':
-            if (selectedCol < COLS - 1) targetCol++;
-            e.preventDefault();
-            break;
-        default:
-            return; // 다른 키는 무시
+    // 1. 방향키 이동 처리 (기존 기능 유지)
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        let targetRow = selectedRow;
+        let targetCol = selectedCol;
+        switch (e.key) {
+            case 'ArrowUp':
+                if (selectedRow > 0) targetRow--;
+                break;
+            case 'ArrowDown':
+                if (selectedRow < ROWS - 1) targetRow++;
+                break;
+            case 'ArrowLeft':
+                if (selectedCol > 0) targetCol--;
+                break;
+            case 'ArrowRight':
+                if (selectedCol < COLS - 1) targetCol++;
+                break;
+        }
+        e.preventDefault(); // 웹 페이지 전체 스크롤 방지
+        focusCell(targetRow, targetCol);
+        return;
     }
 
-    focusCell(targetRow, targetCol);
+    // 2. F2 키 입력: 현재 셀의 내용 뒤에서 편집 모드로 바로 진입
+    if (e.key === 'F2') {
+        const targetCell = getCellElement(selectedRow, selectedCol);
+        if (targetCell) {
+            enterEditMode(targetCell, selectedRow, selectedCol);
+            e.preventDefault();
+        }
+        return;
+    }
+
+    // 3. Backspace 또는 Delete 키 입력: 셀 내부 데이터를 즉시 깨끗하게 비움
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+        const targetCell = getCellElement(selectedRow, selectedCol);
+        if (targetCell) {
+            targetCell.textContent = '';
+            cellData[selectedRow][selectedCol] = '';
+            formulaInput.value = '';
+            updateStatus(`셀 값 삭제됨 -> ${getColName(selectedCol)}${selectedRow + 1}`);
+            e.preventDefault();
+        }
+        return;
+    }
+
+    // 4. 일반 문자/숫자/한글 등 타이핑 시작 시 자동으로 편집 모드로 전환
+    // Ctrl, Alt, Meta 등의 시스템 조합키나 Shift, Tab 같은 제어키는 제외합니다.
+    const ignoredKeys = [
+        'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Escape', 
+        'Pause', 'ScrollLock', 'NumLock', 'PrintScreen', 'Insert', 'Home', 
+        'PageUp', 'PageDown', 'End'
+    ];
+
+    if (!ignoredKeys.includes(e.key) && (e.key.length === 1 || e.key === 'Process') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const targetCell = getCellElement(selectedRow, selectedCol);
+        if (targetCell) {
+            // 셀의 기존 텍스트를 비우고 편집 모드로 전환합니다 (진짜 엑셀과 같은 동작)
+            targetCell.textContent = '';
+            enterEditMode(targetCell, selectedRow, selectedCol);
+            
+            // 만약 일반 영문/숫자 등 단일 문자일 경우, 첫 글자가 소실되지 않도록 직접 넣어주고 커서를 뒤로 보냅니다.
+            if (e.key.length === 1 && e.key !== 'Process') {
+                targetCell.textContent = e.key;
+                
+                // 커서를 입력한 글자 바로 뒤로 배치하는 처리
+                const range = document.createRange();
+                const sel = window.getSelection();
+                range.selectNodeContents(targetCell);
+                range.collapse(false);
+                sel.removeAllRanges();
+                sel.addRange(range);
+                
+                e.preventDefault(); // 글자가 중복해서 입력되지 않도록 브라우저 기본 동작 방지
+            }
+            // 한글 등 조합 문자(e.key === 'Process')는 e.preventDefault()를 하지 않고 그대로 흘려보내면
+            // 브라우저가 포커스된 셀 안에서 조합을 온전히 처리합니다.
+        }
+    }
 });
 
 /**

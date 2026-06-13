@@ -298,6 +298,11 @@ body {
     box-shadow: inset -2px 0 0 var(--border-focus); /* 행 헤더 우측 테두리 강조 */
 }
 
+/* 선택된 셀이 속한 행과 열 전체(셀들)에 은은한 파란색 하이라이트 배경색 부여 */
+.excel-table td.data-cell.row-col-highlight {
+    background-color: rgba(59, 130, 246, 0.04) !important;
+}
+
 /* 9. 편집 상태 (실제 글씨를 타이핑 중일 때) */
 .excel-table td.data-cell.editing-cell {
     background-color: var(--bg-card) !important;
